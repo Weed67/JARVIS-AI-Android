@@ -47,7 +47,9 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private val H2Bg = Color(0xFF01070C)
 private val H2Bg2 = Color(0xFF04202B)
@@ -244,6 +246,30 @@ private fun Modifier.h2Brackets(color: Color): Modifier = this.drawBehind {
     drawLine(color, Offset(x2, y2), Offset(x2, y2 - l), w)
 }
 
+
+private suspend fun h2FetchSmolenskTemperature(): Float? = withContext(Dispatchers.IO) {
+    var connection: java.net.HttpURLConnection? = null
+    try {
+        connection = java.net.URL(
+            "https://api.open-meteo.com/v1/forecast?latitude=54.7818&longitude=32.0401&current=temperature_2m&timezone=Europe%2FMoscow"
+        ).openConnection() as java.net.HttpURLConnection
+
+        connection.connectTimeout = 7000
+        connection.readTimeout = 7000
+        connection.requestMethod = "GET"
+
+        val response = connection.inputStream.bufferedReader().use { it.readText() }
+        org.json.JSONObject(response)
+            .getJSONObject("current")
+            .getDouble("temperature_2m")
+            .toFloat()
+    } catch (_: Exception) {
+        null
+    } finally {
+        connection?.disconnect()
+    }
+}
+
 @Composable
 private fun H2Gauge(value: Float, big: String, small: String, modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
@@ -304,18 +330,37 @@ private fun H2Header(onSettings: () -> Unit, onMonitor: () -> Unit) {
 }
 
 @Composable
-private fun H2Gauges(active: Boolean, battery: Int, now: Date) {
+private fun H2Gauges(
+    active: Boolean,
+    battery: Int,
+    now: Date,
+    smolenskTemperature: Float?
+) {
     val sec = (now.time / 1000 % 60).toInt()
     val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)
     val day = SimpleDateFormat("d MMM", Locale("ru")).format(now).uppercase()
+
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        H2Gauge(battery / 100f, "$battery%", "БАТАРЕЯ", Modifier.size(78.dp))
-        H2Gauge(sec / 60f, time, day, Modifier.size(100.dp))
-        H2Gauge(if (active) 1f else 0.15f, if (active) "ON" else "OFF", "СИСТЕМА", Modifier.size(78.dp))
+        H2Gauge(battery / 100f, "$battery%", "БАТАРЕЯ", Modifier.size(68.dp))
+        H2Gauge(sec / 60f, time, day, Modifier.size(84.dp))
+        H2Gauge(
+            0.65f,
+            smolenskTemperature?.let {
+                String.format(Locale.US, "%+.1f°", it)
+            } ?: "--°",
+            "СМОЛЕНСК",
+            Modifier.size(68.dp)
+        )
+        H2Gauge(
+            if (active) 1f else 0.15f,
+            if (active) "ON" else "OFF",
+            "СИСТЕМА",
+            Modifier.size(68.dp)
+        )
     }
 }
 
@@ -504,6 +549,7 @@ fun HudScreen2(
     var now by remember { mutableStateOf(Date()) }
     var battery by remember { mutableStateOf(h2Battery(context)) }
     var systemStats by remember { mutableStateOf(h2SystemStats(context)) }
+    var smolenskTemperature by remember { mutableStateOf<Float?>(null) }
     LaunchedEffect(Unit) {
         while (true) {
             now = Date()
@@ -512,6 +558,14 @@ fun HudScreen2(
             delay(1000)
         }
     }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            smolenskTemperature = h2FetchSmolenskTemperature()
+            delay(10 * 60 * 1000L)
+        }
+    }
+
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted -> if (granted) onStart() else onDenied() }
@@ -555,7 +609,7 @@ fun HudScreen2(
                 H2Reactor(active, speaking, Modifier.fillMaxSize())
             }
             Spacer(Modifier.height(8.dp))
-            H2Gauges(active, battery, now)
+            H2Gauges(active, battery, now, smolenskTemperature)
             Spacer(Modifier.height(10.dp))
             Text(status, color = H2Cyan, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
             Spacer(Modifier.height(10.dp))
