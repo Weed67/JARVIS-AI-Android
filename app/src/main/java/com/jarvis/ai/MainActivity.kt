@@ -43,6 +43,7 @@ class MainActivity : ComponentActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var pendingSpeechDone: (() -> Unit)? = null
     private var silentCount = 0
+    private var awaitingCommand = false
 
     private var active by mutableStateOf(false)
     private var status by mutableStateOf("СИСТЕМА ОЖИДАЕТ КОМАНДУ")
@@ -101,6 +102,7 @@ class MainActivity : ComponentActivity() {
     private fun startConversation() {
         active = true
         silentCount = 0
+        awaitingCommand = false
         listen()
     }
 
@@ -126,13 +128,27 @@ class MainActivity : ComponentActivity() {
         if (!active) return
         silentCount = 0
         heard = text
-        val t = text.lowercase()
+        val t = text.lowercase().trim()
+
+        if (!awaitingCommand) {
+            if (t.contains("джарвис") || t.contains("jarvis")) {
+                awaitingCommand = true
+                status = "ЖДУ КОМАНДУ..."
+                speak("Слушаю вас, сэр") {
+                    if (active) listen()
+                }
+            } else {
+                listen()
+            }
+            return
+        }
 
         if (t.contains("хватит") || t.contains("стоп") || t.contains("отбой")) {
             stopConversation("РЕЖИМ ВЫКЛЮЧЕН")
             speak("До связи, сэр")
             return
         }
+
         if (t.contains("забудь")) {
             clearHistory()
             reply(text, "Память очищена, сэр")
@@ -147,6 +163,7 @@ class MainActivity : ComponentActivity() {
         if (!active) return
         heard = "$question → $answer"
         status = "ГОВОРЮ..."
+        awaitingCommand = false
         speak(answer) { if (active) listen() }
     }
 
@@ -156,11 +173,19 @@ class MainActivity : ComponentActivity() {
             code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
             code == 11
         ) {
-            silentCount++
-            if (silentCount >= 3) {
-                stopConversation("ТИШИНА. РЕЖИМ ВЫКЛЮЧЕН")
-            } else {
+            if (!awaitingCommand) {
                 main.postDelayed({ listen() }, 700)
+            } else {
+                silentCount++
+                if (silentCount >= 3) {
+                    awaitingCommand = false
+                    silentCount = 0
+                    speak("Возвращаюсь к ожиданию") {
+                        if (active) listen()
+                    }
+                } else {
+                    main.postDelayed({ listen() }, 700)
+                }
             }
         } else {
             stopConversation("ОШИБКА РАСПОЗНАВАНИЯ: $code")
