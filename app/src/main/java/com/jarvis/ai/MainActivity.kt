@@ -151,7 +151,7 @@ fun JarvisScreen(
                     recognizedText = result
                     listening = false
                     status = "КОМАНДА ПОЛУЧЕНА"
-                    askGemini(context, result) { answer -> recognizedText = "$result → $answer"; status = "ОТВЕТ ПОЛУЧЕН"; speak(answer) }
+                    askGiga(context, result) { answer -> recognizedText = "$result → $answer"; status = "ОТВЕТ ПОЛУЧЕН"; speak(answer) }
                 }
             } else {
                 status = "ДОСТУП К МИКРОФОНУ ЗАПРЕЩЁН"
@@ -263,7 +263,7 @@ fun JarvisScreen(
                                     recognizedText = result
                                     listening = false
                                     status = "КОМАНДА ПОЛУЧЕНА"
-                                    askGemini(context, result) { answer -> recognizedText = "$result → $answer"; status = "ОТВЕТ ПОЛУЧЕН"; speak(answer) }
+                                    askGiga(context, result) { answer -> recognizedText = "$result → $answer"; status = "ОТВЕТ ПОЛУЧЕН"; speak(answer) }
                                 }
                             } else {
                                 permissionLauncher.launch(
