@@ -20,7 +20,7 @@ fun callByName(context: Context, text: String): String {
         return "Нет доступа к контактам. Разрешите его в настройках приложения"
     }
 
-    val filler = setOf("пожалуйста", "джарвис", "срочно")
+    val filler = setOf("пожалуйста", "джарвис", "срочно", "контакту", "контакт", "абоненту", "абонент", "номеру")
     val queryStems = text.lowercase()
         .substringAfter("звони").substringAfter("набери")
         .split(" ", ",", ".")
