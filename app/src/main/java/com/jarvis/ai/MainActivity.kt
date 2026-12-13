@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private var active by mutableStateOf(false)
     private var status by mutableStateOf("СИСТЕМА ОЖИДАЕТ КОМАНДУ")
     private var heard by mutableStateOf("Команда отсутствует")
+private var speaking by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -90,8 +91,8 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            JarvisScreen(
-                status = status,
+            HudScreen(
+                status = status, speaking = speaking,
                 heard = heard,
                 active = active,
                 onStart = { prepareModel() },
@@ -102,12 +103,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun finishSpeech() {
+speaking = false
         val cb = pendingSpeechDone
         pendingSpeechDone = null
         cb?.invoke()
     }
 
     private fun speak(text: String, then: (() -> Unit)? = null) {
+speaking = true
         pendingSpeechDone = then
         val r = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "JARVIS")
         if (r != TextToSpeech.SUCCESS) finishSpeech()

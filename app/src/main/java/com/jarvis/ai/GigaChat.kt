@@ -97,7 +97,7 @@ fun askGiga(context: Context, prompt: String, onAnswer: (String) -> Unit) {
     val main = Handler(Looper.getMainLooper())
 
     if (key.isEmpty()) {
-        onAnswer("Сэр, вставьте ключ GigaChat в поле на экране")
+        onAnswer("Сэр, вставьте ключ GigaChat в настройках, кнопка с шестерёнкой")
         return
     }
 
