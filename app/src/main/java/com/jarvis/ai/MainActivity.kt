@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
         }
 
         recognizer?.destroy()
-        recognizer = SpeechRecognizer.createSpeechRecognizer(this, android.content.ComponentName("com.google.android.googlequicksearchbox", "com.google.android.voicesearch.serviceapi.GoogleRecognitionService"))
+        recognizer = SpeechRecognizer.createSpeechRecognizer(this)
 
         recognizer?.setRecognitionListener(
             object : android.speech.RecognitionListener {
