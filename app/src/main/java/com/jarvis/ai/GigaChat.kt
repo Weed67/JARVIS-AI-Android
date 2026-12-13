@@ -72,6 +72,7 @@ private fun getToken(authKey: String, force: Boolean): String {
 private fun chat(token: String, prompt: String): Pair<Int, String> {
     val messages = JSONArray()
         .put(JSONObject().put("role", "system").put("content", SYSTEM_PROMPT))
+        .also { arr -> historySnapshot().forEach { arr.put(JSONObject().put("role", it.first).put("content", it.second)) } }
         .put(JSONObject().put("role", "user").put("content", prompt))
     val body = JSONObject()
         .put("model", GIGA_MODEL)
@@ -109,7 +110,7 @@ fun askGiga(context: Context, prompt: String, onAnswer: (String) -> Unit) {
                 JSONObject(res.second)
                     .getJSONArray("choices").getJSONObject(0)
                     .getJSONObject("message")
-                    .getString("content").trim()
+                    .getString("content").trim().also { rememberTurn(prompt, it) }
             } else {
                 "Ошибка GigaChat ${res.first}: ${res.second.take(120)}"
             }
