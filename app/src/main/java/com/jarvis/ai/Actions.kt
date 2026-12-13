@@ -122,7 +122,7 @@ fun runCommand(context: Context, text: String, onAnswer: (String) -> Unit) {
                 )
                 "Ищу на ютубе: $q"
             }
-            t.contains("позвони") -> {
+            t.split(" ", ",").any { it == "позвони" || it == "звони" || it == "набери" || it == "перезвони" } -> {
                 val digits = t.filter { it.isDigit() }
                 if (digits.isEmpty()) {
                     callByName(context, t)

@@ -22,7 +22,7 @@ fun callByName(context: Context, text: String): String {
 
     val filler = setOf("пожалуйста", "джарвис", "срочно")
     val queryStems = text.lowercase()
-        .substringAfter("позвони")
+        .substringAfter("звони").substringAfter("набери")
         .split(" ", ",", ".")
         .map { it.trim() }
         .filter { it.length > 2 && it !in filler }
