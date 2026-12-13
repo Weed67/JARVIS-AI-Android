@@ -3,7 +3,7 @@ name: JARVIS Android Build
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "main", "master", "background-service" ]
   workflow_dispatch:
 
 jobs:
