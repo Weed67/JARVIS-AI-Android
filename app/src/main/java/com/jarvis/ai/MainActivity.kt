@@ -146,7 +146,8 @@ class MainActivity : ComponentActivity() {
     private fun onRecognitionFail(code: Int) {
         if (!active) return
         if (code == SpeechRecognizer.ERROR_NO_MATCH ||
-            code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
+            code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+            code == 11
         ) {
             silentCount++
             if (silentCount >= 3) {
