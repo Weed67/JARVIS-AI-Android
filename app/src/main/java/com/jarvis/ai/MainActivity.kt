@@ -44,7 +44,6 @@ class MainActivity : ComponentActivity() {
                 },
                 stopListening = {
                     recognizer?.stopListening()
-                    recognizer?.cancel()
                 },
                 speak = { text ->
                     tts?.speak(
