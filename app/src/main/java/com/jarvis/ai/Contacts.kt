@@ -5,10 +5,24 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
 
 private data class Hit(val name: String, val number: String, val type: Int)
+
+private val triggers = setOf("позвони", "звони", "набери", "перезвони")
+
+private val filler = setOf(
+    "пожалуйста", "джарвис", "срочно", "контакту", "контакт",
+    "абоненту", "абонент", "номеру"
+)
+
+private fun words(s: String): List<String> =
+    s.lowercase()
+        .replace('ё', 'е')
+        .map { if (it.isLetterOrDigit()) it else ' ' }
+        .joinToString("")
+        .split(" ")
+        .filter { it.isNotEmpty() }
 
 private fun stem(word: String): String =
     if (word.length >= 4) word.dropLast(1) else word
@@ -20,16 +34,15 @@ fun callByName(context: Context, text: String): String {
         return "Нет доступа к контактам. Разрешите его в настройках приложения"
     }
 
-    val filler = setOf("пожалуйста", "джарвис", "срочно", "контакту", "контакт", "абоненту", "абонент", "номеру")
-    val queryStems = text.lowercase()
-        .substringAfter("звони").substringAfter("набери")
-        .split(" ", ",", ".")
-        .map { it.trim() }
+    val all = words(text)
+    val idx = all.indexOfFirst { it in triggers }
+    val queryStems = all.drop(idx + 1)
         .filter { it.length > 2 && it !in filler }
         .map { stem(it) }
     if (queryStems.isEmpty()) return "Кому позвонить, сэр?"
 
     val hits = mutableListOf<Hit>()
+    var total = 0
 
     context.contentResolver.query(
         Phone.CONTENT_URI,
@@ -37,18 +50,23 @@ fun callByName(context: Context, text: String): String {
         null, null, null
     )?.use { c ->
         while (c.moveToNext()) {
+            total++
             val name = c.getString(0) ?: continue
             val number = c.getString(1) ?: continue
             val type = c.getInt(2)
-            val words = name.lowercase().split(" ", "-")
-            if (queryStems.all { q -> words.any { it.startsWith(q) } }) {
+            val nameWords = words(name)
+            if (queryStems.all { q -> nameWords.any { it.startsWith(q) } }) {
                 hits.add(Hit(name, number, type))
             }
         }
     }
 
+    if (total == 0) {
+        return "Телефон не отдаёт контакты. Проверьте разрешение Контакты для JARVIS"
+    }
+
     val names = hits.map { it.name }.distinct()
-    if (names.isEmpty()) return "Контакт не найден"
+    if (names.isEmpty()) return "Контакт не найден среди $total номеров"
     if (names.size > 1) {
         return "Нашёл несколько: " + names.take(3).joinToString(", ") + ". Назовите точнее"
     }
