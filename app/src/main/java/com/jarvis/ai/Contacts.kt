@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
+import android.provider.ContactsContract.CommonDataKinds.Phone
 
 private data class Hit(val name: String, val number: String, val type: Int)
 
@@ -28,12 +29,11 @@ fun callByName(context: Context, text: String): String {
         .map { stem(it) }
     if (queryStems.isEmpty()) return "Кому позвонить, сэр?"
 
-    val phone = ContactsContract.CommonDataKinds.Phone
     val hits = mutableListOf<Hit>()
 
     context.contentResolver.query(
-        phone.CONTENT_URI,
-        arrayOf(phone.DISPLAY_NAME, phone.NUMBER, phone.TYPE),
+        Phone.CONTENT_URI,
+        arrayOf(Phone.DISPLAY_NAME, Phone.NUMBER, Phone.TYPE),
         null, null, null
     )?.use { c ->
         while (c.moveToNext()) {
@@ -53,7 +53,7 @@ fun callByName(context: Context, text: String): String {
         return "Нашёл несколько: " + names.take(3).joinToString(", ") + ". Назовите точнее"
     }
 
-    val chosen = hits.firstOrNull { it.type == phone.TYPE_MOBILE } ?: hits.first()
+    val chosen = hits.firstOrNull { it.type == Phone.TYPE_MOBILE } ?: hits.first()
     val clean = chosen.number.filter { it.isDigit() || it == '+' }
 
     val canCall = context.checkSelfPermission(Manifest.permission.CALL_PHONE) ==
