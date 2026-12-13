@@ -77,6 +77,9 @@ private var speaking by mutableStateOf(false)
         tts = TextToSpeech(this) { result ->
             if (result == TextToSpeech.SUCCESS) {
                 tts?.language = Locale("ru", "RU")
+                tts?.setSpeechRate(0.88f)
+                tts?.setPitch(0.88f)
+                android.util.Log.d("JARVIS_TTS", "Russian voices: ${tts?.voices?.filter { it.locale.language == "ru" }?.map { "${it.name}, quality=${it.quality}, network=${it.isNetworkConnectionRequired}" }}")
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {}
                     override fun onDone(utteranceId: String?) {
