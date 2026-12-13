@@ -66,6 +66,7 @@ private var speaking by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        initializeMemory(applicationContext)
 
         val contactsPerm = registerForActivityResult(
             ActivityResultContracts.RequestMultiplePermissions()
