@@ -169,7 +169,7 @@ fun HudScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("J.A.R.V.I.S.", color = HudCyan, fontSize = 28.sp, fontWeight = FontWeight.Light, letterSpacing = 4.sp)
-            Text("PERSONAL AI SYSTEM", color = HudDim, fontSize = 10.sp)
+            Text("PERSONAL AI SYSTEM • v0.4", color = HudDim, fontSize = 10.sp)
             Spacer(Modifier.height(30.dp))
             Box(contentAlignment = Alignment.Center) {
                 Reactor(active, speaking, Modifier.size(260.dp))
