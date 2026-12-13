@@ -1,11 +1,15 @@
 package com.jarvis.ai
 
 import android.Manifest
+import android.app.ActivityManager
+import android.os.Environment
+import android.os.StatFs
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.BatteryManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -185,6 +189,41 @@ private fun H2Background() {
     }
 }
 
+
+private data class H2SystemStats(
+    val temperature: Float,
+    val ramTotal: Long,
+    val ramAvailable: Long,
+    val storageTotal: Long,
+    val storageFree: Long
+)
+
+private fun h2SystemStats(context: Context): H2SystemStats {
+    val temperature = context.registerReceiver(
+        null,
+        android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)
+    )?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0)?.div(10f) ?: 0f
+
+    val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    val memory = ActivityManager.MemoryInfo()
+    activityManager.getMemoryInfo(memory)
+
+    val stat = StatFs(Environment.getDataDirectory().path)
+
+    return H2SystemStats(
+        temperature = temperature,
+        ramTotal = memory.totalMem,
+        ramAvailable = memory.availMem,
+        storageTotal = stat.totalBytes,
+        storageFree = stat.availableBytes
+    )
+}
+
+private fun h2FormatBytes(bytes: Long): String {
+    val gb = bytes / 1024.0 / 1024.0 / 1024.0
+    return String.format(Locale.US, "%.1f GB", gb)
+}
+
 private fun h2Battery(context: Context): Int {
     val bm = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
     return bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -225,7 +264,7 @@ private fun H2Gauge(value: Float, big: String, small: String, modifier: Modifier
 }
 
 @Composable
-private fun H2Header(onSettings: () -> Unit) {
+private fun H2Header(onSettings: () -> Unit, onMonitor: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(64.dp)) {
         Canvas(Modifier.fillMaxSize()) {
             drawLine(H2Cyan.copy(alpha = 0.8f), Offset(0f, 2f), Offset(size.width, 2f), 3f)
@@ -239,16 +278,27 @@ private fun H2Header(onSettings: () -> Unit) {
             letterSpacing = 6.sp,
             modifier = Modifier.align(Alignment.CenterStart).padding(start = 20.dp)
         )
-        Box(
-            Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 14.dp)
-                .size(46.dp)
-                .border(1.5.dp, H2Cyan, CircleShape)
-                .clickable { onSettings() },
-            contentAlignment = Alignment.Center
+        Row(
+            Modifier.align(Alignment.CenterEnd).padding(end = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("⚙", color = H2Cyan, fontSize = 22.sp)
+            Box(
+                Modifier.size(width = 48.dp, height = 40.dp)
+                    .border(1.dp, H2Cyan, CircleShape)
+                    .clickable { onMonitor() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("SYS", color = H2Cyan, fontSize = 11.sp, letterSpacing = 1.sp)
+            }
+            Box(
+                Modifier.size(46.dp)
+                    .border(1.5.dp, H2Cyan, CircleShape)
+                    .clickable { onSettings() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("⚙", color = H2Cyan, fontSize = 22.sp)
+            }
         }
     }
 }
@@ -342,6 +392,102 @@ private fun H2Logo() {
     }
 }
 
+
+@Composable
+private fun H2MonitorPanel(stats: H2SystemStats, onClose: () -> Unit) {
+    val ramUsed = (stats.ramTotal - stats.ramAvailable).coerceAtLeast(0)
+    val storageUsed = (stats.storageTotal - stats.storageFree).coerceAtLeast(0)
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(max = 520.dp)
+            .verticalScroll(rememberScrollState())
+            .background(H2Bg2.copy(alpha = 0.98f))
+            .border(1.dp, H2Cyan.copy(alpha = 0.65f))
+            .h2Brackets(H2Cyan)
+            .padding(18.dp)
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column {
+                Text("SYSTEM MONITOR", color = H2Cyan, fontSize = 15.sp, letterSpacing = 3.sp)
+                Text("DIAGNOSTICS / LIVE DATA", color = H2Dim, fontSize = 9.sp, letterSpacing = 1.5.sp)
+            }
+            Text(
+                "CLOSE  ×",
+                color = H2Cyan,
+                fontSize = 11.sp,
+                modifier = Modifier.clickable { onClose() }.padding(8.dp)
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+        HorizontalDivider(color = H2Cyan.copy(alpha = 0.35f))
+
+        Text("DEVICE TEMPERATURE", color = H2Dim, fontSize = 9.sp, letterSpacing = 2.sp)
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("BATTERY SENSOR", color = H2Dim, fontSize = 11.sp)
+            Text(
+                if (stats.temperature > 0f) String.format(Locale.US, "%.1f °C", stats.temperature) else "-- °C",
+                color = H2Cyan,
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Light
+            )
+        }
+
+        HorizontalDivider(color = H2Cyan.copy(alpha = 0.25f))
+        Spacer(Modifier.height(12.dp))
+
+        Text("RAM / MEMORY", color = H2Dim, fontSize = 10.sp, letterSpacing = 2.sp)
+        H2ResourceLine("USED", h2FormatBytes(ramUsed))
+        H2ResourceLine("FREE", h2FormatBytes(stats.ramAvailable))
+        H2ResourceLine("TOTAL", h2FormatBytes(stats.ramTotal))
+        LinearProgressIndicator(
+            progress = { if (stats.ramTotal > 0) ramUsed.toFloat() / stats.ramTotal else 0f },
+            modifier = Modifier.fillMaxWidth().height(3.dp),
+            color = H2Cyan,
+            trackColor = H2Cyan.copy(alpha = 0.15f)
+        )
+
+        Spacer(Modifier.height(14.dp))
+        HorizontalDivider(color = H2Cyan.copy(alpha = 0.25f))
+        Spacer(Modifier.height(12.dp))
+
+        Text("INTERNAL STORAGE", color = H2Dim, fontSize = 10.sp, letterSpacing = 2.sp)
+        H2ResourceLine("USED", h2FormatBytes(storageUsed))
+        H2ResourceLine("FREE", h2FormatBytes(stats.storageFree))
+        H2ResourceLine("TOTAL", h2FormatBytes(stats.storageTotal))
+        LinearProgressIndicator(
+            progress = { if (stats.storageTotal > 0) storageUsed.toFloat() / stats.storageTotal else 0f },
+            modifier = Modifier.fillMaxWidth().height(3.dp),
+            color = H2Cyan,
+            trackColor = H2Cyan.copy(alpha = 0.15f)
+        )
+
+        Spacer(Modifier.height(8.dp))
+        Text("SYSTEM DATA • AUTO REFRESH", color = H2Dim, fontSize = 8.sp, letterSpacing = 1.5.sp)
+    }
+}
+
+@Composable
+private fun H2ResourceLine(label: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, color = H2Dim, fontSize = 10.sp, letterSpacing = 1.sp)
+        Text(value, color = Color.White, fontSize = 11.sp)
+    }
+}
+
 @Composable
 fun HudScreen2(
     status: String,
@@ -354,12 +500,15 @@ fun HudScreen2(
 ) {
     val context = LocalContext.current
     var showSettings by remember { mutableStateOf(false) }
+    var showMonitor by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(Date()) }
     var battery by remember { mutableStateOf(h2Battery(context)) }
+    var systemStats by remember { mutableStateOf(h2SystemStats(context)) }
     LaunchedEffect(Unit) {
         while (true) {
             now = Date()
             battery = h2Battery(context)
+            systemStats = h2SystemStats(context)
             delay(1000)
         }
     }
@@ -393,7 +542,10 @@ fun HudScreen2(
             Modifier.fillMaxSize().systemBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            H2Header { showSettings = true }
+            H2Header(
+                onSettings = { showSettings = true },
+                onMonitor = { showMonitor = !showMonitor }
+            )
             Text("PERSONAL AI SYSTEM • v0.4", color = H2Dim, fontSize = 10.sp, letterSpacing = 2.sp)
             Spacer(Modifier.height(10.dp))
             Box(
@@ -415,6 +567,17 @@ fun HudScreen2(
             Spacer(Modifier.height(6.dp))
             Text(if (active) "ОСТАНОВИТЬ" else "АКТИВИРОВАТЬ", color = H2Dim, fontSize = 10.sp, letterSpacing = 2.sp)
             Spacer(Modifier.height(12.dp))
+        }
+        AnimatedVisibility(
+            visible = showMonitor,
+            modifier = Modifier.align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .navigationBarsPadding(),
+            enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+            exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+        ) {
+            H2MonitorPanel(systemStats) { showMonitor = false }
         }
     }
 }
