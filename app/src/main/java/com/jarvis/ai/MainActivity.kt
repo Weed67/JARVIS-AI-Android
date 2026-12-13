@@ -4,6 +4,11 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.media.AudioRecord
+import android.media.AudioFormat
+import android.media.MediaRecorder
+import org.vosk.Model
+import org.vosk.Recognizer
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
@@ -32,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import java.util.Locale
+import java.util.concurrent.Executors
 
 private val Cyan = Color(0xFF42D9FF)
 private val Deep = Color(0xFF020B18)
@@ -40,6 +46,14 @@ class MainActivity : ComponentActivity() {
 
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
+    private val modelExecutor = Executors.newSingleThreadExecutor()
+    private var modelLoading = false
+    private var voskModel: Model? = null
+    private var voskRecognizer: Recognizer? = null
+    private var audioRecord: AudioRecord? = null
+    private var wakeThread: Thread? = null
+    @Volatile private var wakeListening = false
+
     private val main = Handler(Looper.getMainLooper())
     private var pendingSpeechDone: (() -> Unit)? = null
     private var silentCount = 0
@@ -80,7 +94,7 @@ class MainActivity : ComponentActivity() {
                 status = status,
                 heard = heard,
                 active = active,
-                onStart = { startConversation() },
+                onStart = { prepareModel() },
                 onStop = { stopConversation("ПРОСЛУШИВАНИЕ ОСТАНОВЛЕНО") },
                 onDenied = { status = "ДОСТУП К МИКРОФОНУ ЗАПРЕЩЁН" }
             )
@@ -99,15 +113,133 @@ class MainActivity : ComponentActivity() {
         if (r != TextToSpeech.SUCCESS) finishSpeech()
     }
 
+    private fun prepareModel() {
+        if (modelLoading) return
+        modelLoading = true
+        status = "ПОДГОТОВКА VOSK..."
+
+        modelExecutor.execute {
+            try {
+                VoskModelManager.installModel(applicationContext)
+                val model = Model(VoskModelManager.getModelDirectory(applicationContext).absolutePath)
+                val recognizer = Recognizer(model, 16000.0f)
+
+                main.post {
+                    modelLoading = false
+                    if (!isFinishing && !isDestroyed) {
+                        voskModel = model
+                        voskRecognizer = recognizer
+                        status = "VOSK ГОТОВ. ОЖИДАЮ ДЖАРВИС"
+                        active = true
+                        awaitingCommand = false
+                        startWakeListening()
+                    } else {
+                        recognizer.close()
+                        model.close()
+                    }
+                }
+            } catch (e: Exception) {
+                main.post {
+                    modelLoading = false
+                    status = "ОШИБКА VOSK: ${e.message}"
+                }
+            }
+        }
+    }
+
+    private fun startWakeListening() {
+        if (!active || voskRecognizer == null) return
+
+        val sampleRate = 16000
+        val bufferSize = AudioRecord.getMinBufferSize(
+            sampleRate,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        )
+
+        if (bufferSize <= 0) {
+            status = "ОШИБКА АУДИОБУФЕРА"
+            return
+        }
+
+        val recorder = AudioRecord(
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            sampleRate,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT,
+            bufferSize * 2
+        )
+
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+            recorder.release()
+            status = "ОШИБКА ЗАПУСКА МИКРОФОНА"
+            return
+        }
+
+        audioRecord = recorder
+        wakeListening = true
+        recorder.startRecording()
+        status = "ОЖИДАЮ КОМАНДУ ДЖАРВИС..."
+
+        wakeThread = Thread {
+            val buffer = ShortArray(bufferSize)
+            var detected = false
+            try {
+                while (wakeListening && active) {
+                    val count = recorder.read(buffer, 0, buffer.size)
+                    if (count > 0) {
+                        val bytes = ByteArray(count * 2)
+                        for (i in 0 until count) {
+                            val value = buffer[i].toInt()
+                            bytes[i * 2] = value.toByte()
+                            bytes[i * 2 + 1] = (value shr 8).toByte()
+                        }
+                        val accepted = voskRecognizer?.acceptWaveForm(bytes, bytes.size) ?: false
+                        if (accepted) {
+                            val result = voskRecognizer?.result ?: ""
+                            if (result.contains("джарвис") || result.contains("jarvis")) {
+                                wakeListening = false
+                                detected = true
+                                break
+                            }
+                        }
+                    }
+                }
+            } finally {
+                recorder.release()
+                if (audioRecord === recorder) audioRecord = null
+            }
+            if (detected) main.post { onWakeWordDetected() }
+        }.also { it.start() }
+    }
+
+    private fun onWakeWordDetected() {
+        if (!active) return
+        status = "КОМАНДА ПРОБУЖДЕНИЯ ОБНАРУЖЕНА"
+        awaitingCommand = true
+        speak("Слушаю вас, сэр") {
+            if (active) listen()
+        }
+    }
+
+    private fun stopWakeListening() {
+        wakeListening = false
+        try {
+            audioRecord?.stop()
+        } catch (_: Exception) {
+        }
+    }
+
     private fun startConversation() {
         active = true
         silentCount = 0
         awaitingCommand = false
-        listen()
+        startWakeListening()
     }
 
     private fun stopConversation(msg: String) {
         active = false
+        stopWakeListening()
         pendingSpeechDone = null
         main.removeCallbacksAndMessages(null)
         recognizer?.cancel()
@@ -164,7 +296,7 @@ class MainActivity : ComponentActivity() {
         heard = "$question → $answer"
         status = "ГОВОРЮ..."
         awaitingCommand = false
-        speak(answer) { if (active) listen() }
+        speak(answer) { if (active) startWakeListening() }
     }
 
     private fun onRecognitionFail(code: Int) {
@@ -174,14 +306,14 @@ class MainActivity : ComponentActivity() {
             code == 11
         ) {
             if (!awaitingCommand) {
-                main.postDelayed({ listen() }, 700)
+                main.postDelayed({ startWakeListening() }, 700)
             } else {
                 silentCount++
                 if (silentCount >= 3) {
                     awaitingCommand = false
                     silentCount = 0
                     speak("Возвращаюсь к ожиданию") {
-                        if (active) listen()
+                        if (active) startWakeListening()
                     }
                 } else {
                     main.postDelayed({ listen() }, 700)
@@ -256,6 +388,7 @@ class MainActivity : ComponentActivity() {
         main.removeCallbacksAndMessages(null)
         recognizer?.destroy()
         tts?.shutdown()
+        modelExecutor.shutdownNow()
         super.onDestroy()
     }
 }
