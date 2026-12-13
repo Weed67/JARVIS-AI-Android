@@ -80,7 +80,7 @@ fun askGemini(context: Context, prompt: String, onAnswer: (String) -> Unit) {
                     .getJSONArray("parts").getJSONObject(0)
                     .getString("text").trim()
             } else {
-                "Ошибка Gemini: $code"
+                "Ошибка Gemini $code: " + (try { JSONObject(text).getJSONObject("error").getString("message") } catch (e: Exception) { text.take(150) })
             }
         } catch (e: Exception) {
             "Нет связи с Gemini"
