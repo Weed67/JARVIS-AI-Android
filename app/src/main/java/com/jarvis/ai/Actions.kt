@@ -97,6 +97,8 @@ private fun setTimer(context: Context, t: String): String {
 
 fun runCommand(context: Context, text: String, onAnswer: (String) -> Unit) {
     val t = text.lowercase().trim()
+    timeDateReply(t)?.let { onAnswer(it); return }
+    if (isWeatherQuery(t)) { weatherAsync(onAnswer); return }
     val ytSearch = Regex("""(?:включи|найди|поставь|поищи)\s+(.+?)\s+(?:на|в)\s+ютуб""").find(t)
 
     val reply: String? = try {
