@@ -91,7 +91,7 @@ private var speaking by mutableStateOf(false)
         }
 
         setContent {
-            HudScreen(
+            HudScreen2(
                 status = status, speaking = speaking,
                 heard = heard,
                 active = active,
