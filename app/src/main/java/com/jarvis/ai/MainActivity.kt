@@ -379,19 +379,46 @@ speaking = true
     override fun onStop() {
         if (active) {
             active = false
+            stopWakeListening()
             pendingSpeechDone = null
+            speaking = false
             main.removeCallbacksAndMessages(null)
             recognizer?.cancel()
+            tts?.stop()
             status = "ПАУЗА"
         }
         super.onStop()
     }
 
     override fun onDestroy() {
+        active = false
+        stopWakeListening()
         main.removeCallbacksAndMessages(null)
+        recognizer?.cancel()
         recognizer?.destroy()
+        recognizer = null
+        tts?.stop()
         tts?.shutdown()
+        tts = null
         modelExecutor.shutdownNow()
+
+        val thread = wakeThread
+        if (thread != null && thread !== Thread.currentThread()) {
+            try {
+                thread.join(1500)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
+        }
+
+        if (wakeThread?.isAlive != true) {
+            wakeThread = null
+            voskRecognizer?.close()
+            voskRecognizer = null
+            voskModel?.close()
+            voskModel = null
+        }
+
         super.onDestroy()
     }
 }
