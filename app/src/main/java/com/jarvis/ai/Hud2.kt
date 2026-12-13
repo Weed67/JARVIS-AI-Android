@@ -24,8 +24,8 @@ private fun H2Logo() {
                     )
                 }
             }
-            Text("J", color = H2Cyan, fontSize = 22.sp, fontWeight = FontWeight.Light)
+            Text("M", color = H2Cyan, fontSize = 22.sp, fontWeight = FontWeight.Light)
         }
-        Text("JARVIS SYSTEMS", color = H2Dim, fontSize = 9.sp, letterSpacing = 3.sp)
+        Text("MASTER SYSTEMS", color = H2Dim, fontSize = 9.sp, letterSpacing = 3.sp)
     }
 }
