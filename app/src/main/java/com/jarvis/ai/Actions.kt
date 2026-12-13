@@ -125,7 +125,7 @@ fun runCommand(context: Context, text: String, onAnswer: (String) -> Unit) {
             t.contains("позвони") -> {
                 val digits = t.filter { it.isDigit() }
                 if (digits.isEmpty()) {
-                    "Звонок по имени пока не умею, назовите номер"
+                    callByName(context, t)
                 } else {
                     go(context, Intent(Intent.ACTION_DIAL, Uri.parse("tel:$digits")))
                     "Набираю номер"
