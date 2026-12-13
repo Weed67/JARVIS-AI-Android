@@ -138,7 +138,7 @@ fun runCommand(context: Context, text: String, onAnswer: (String) -> Unit) {
                 go(context, Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, q))
                 "Ищу: $q"
             }
-            else -> null
+            else -> mediaCommand(context, t)
         }
     } catch (e: Exception) {
         "Не удалось выполнить команду"
