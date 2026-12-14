@@ -348,7 +348,7 @@ private fun H2Gauges(
         H2Gauge(battery / 100f, "$battery%", "БАТАРЕЯ", Modifier.size(68.dp))
         H2Gauge(sec / 60f, time, day, Modifier.size(84.dp))
         H2Gauge(
-            0.65f,
+            smolenskTemperature?.let { ((it + 30f) / 70f).coerceIn(0f, 1f) } ?: 0f,
             smolenskTemperature?.let {
                 String.format(Locale.US, "%+.1f°", it)
             } ?: "--°",
@@ -366,6 +366,17 @@ private fun H2Gauges(
 
 @Composable
 private fun H2Panel(heard: String) {
+    var shown by remember { mutableStateOf(heard) }
+    LaunchedEffect(heard) {
+        var i = if (heard.startsWith(shown)) shown.length else 0
+        val step = maxOf(1, heard.length / 120)
+        while (i < heard.length) {
+            i = minOf(i + step, heard.length)
+            shown = heard.substring(0, i)
+            delay(15)
+        }
+        shown = heard
+    }
     Box(
         Modifier
             .fillMaxWidth()
@@ -376,7 +387,7 @@ private fun H2Panel(heard: String) {
             .verticalScroll(rememberScrollState())
             .padding(14.dp)
     ) {
-        Text(heard, color = Color.White, fontSize = 14.sp)
+        Text(shown, color = Color.White, fontSize = 14.sp)
     }
 }
 
@@ -545,6 +556,7 @@ fun HudScreen2(
 ) {
     val context = LocalContext.current
     var showSettings by remember { mutableStateOf(false) }
+    var booting by remember { mutableStateOf(true) }
     var showMonitor by remember { mutableStateOf(false) }
     var now by remember { mutableStateOf(Date()) }
     var battery by remember { mutableStateOf(h2Battery(context)) }
@@ -622,6 +634,7 @@ fun HudScreen2(
             Text(if (active) "ОСТАНОВИТЬ" else "АКТИВИРОВАТЬ", color = H2Dim, fontSize = 10.sp, letterSpacing = 2.sp)
             Spacer(Modifier.height(12.dp))
         }
+        if (booting) H2Boot { booting = false }
         AnimatedVisibility(
             visible = showMonitor,
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -632,6 +645,39 @@ fun HudScreen2(
             exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
         ) {
             H2MonitorPanel(systemStats) { showMonitor = false }
+        }
+    }
+}
+
+
+@Composable
+private fun H2Boot(onDone: () -> Unit) {
+    val lines = listOf(
+        "INITIALIZING CORE...",
+        "LOADING VOICE MODULE...",
+        "CONNECTING NEURAL LINK...",
+        "ALL SYSTEMS ONLINE"
+    )
+    var shown by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        for (i in 1..lines.size) {
+            delay(450)
+            shown = i
+        }
+        delay(600)
+        onDone()
+    }
+    Box(Modifier.fillMaxSize().background(H2Bg), contentAlignment = Alignment.Center) {
+        Column {
+            for (i in 0 until shown) {
+                Text(
+                    "> " + lines[i],
+                    color = if (i == lines.size - 1) H2Cyan else H2Dim,
+                    fontSize = 13.sp,
+                    letterSpacing = 2.sp
+                )
+                Spacer(Modifier.height(8.dp))
+            }
         }
     }
 }
