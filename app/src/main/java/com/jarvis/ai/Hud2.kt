@@ -281,6 +281,27 @@ private fun H2Gauge(value: Float, big: String, small: String, modifier: Modifier
             drawArc(H2Cyan.copy(alpha = 0.18f), 0f, 360f, false, tl, Size(d, d), style = Stroke(s * 1.4f))
             drawArc(col, -90f, 360f * value.coerceIn(0f, 1f), false, tl, Size(d, d), style = Stroke(s * 1.4f, cap = StrokeCap.Round))
             drawCircle(H2Cyan.copy(alpha = 0.4f), size.minDimension / 2f, center, style = Stroke(1.2f))
+            val gr = size.minDimension / 2f
+            val gc = center
+            drawCircle(
+                Brush.radialGradient(listOf(H2Cyan.copy(alpha = 0.10f), Color.Transparent), gc, gr * 0.7f),
+                gr * 0.7f, gc
+            )
+            val ticks = 60
+            for (i in 0 until ticks) {
+                val a = (PI * 2.0 * i / ticks - PI / 2.0).toFloat()
+                val major = i % 5 == 0
+                val r1 = gr * 0.84f
+                val r2 = gr * (if (major) 0.70f else 0.76f)
+                val lit = i.toFloat() / ticks < value.coerceIn(0f, 1f)
+                drawLine(
+                    (if (lit) col else H2Cyan).copy(alpha = if (lit) 0.95f else 0.22f),
+                    Offset(gc.x + cos(a) * r1, gc.y + sin(a) * r1),
+                    Offset(gc.x + cos(a) * r2, gc.y + sin(a) * r2),
+                    if (major) 2.5f else 1.4f
+                )
+            }
+            drawCircle(H2Cyan.copy(alpha = 0.15f), gr * 0.64f, gc, style = Stroke(1f))
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(big, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Light)
