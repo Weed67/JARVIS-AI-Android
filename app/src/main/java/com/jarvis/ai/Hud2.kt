@@ -609,7 +609,7 @@ fun HudScreen2(
                 onSettings = { showSettings = true },
                 onMonitor = { showMonitor = !showMonitor }
             )
-            Text("PERSONAL AI SYSTEM • v0.4", color = H2Dim, fontSize = 10.sp, letterSpacing = 2.sp)
+            Text("PERSONAL AI SYSTEM • v0.6", color = H2Dim, fontSize = 10.sp, letterSpacing = 2.sp)
             Spacer(Modifier.height(10.dp))
             Box(
                 Modifier.fillMaxWidth(0.85f).widthIn(max = 300.dp).aspectRatio(1f),
