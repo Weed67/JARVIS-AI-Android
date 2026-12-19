@@ -302,8 +302,28 @@ speaking = true
             return
         }
 
+        if (t.contains("заряд") || t.contains("батаре")) {
+            batteryReply(text)
+            return
+        }
+
         status = "ДУМАЮ..."
         runCommand(this, text) { answer -> reply(text, answer) }
+    }
+
+    private fun batteryReply(question: String) {
+        val bm = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
+        val level = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val near = listOf(2, 7, 11, 13, 15, 19, 48).minByOrNull { Math.abs(it - level) }
+        heard = "$question → заряд $level%"
+        status = "ГОВОРЮ..."
+        awaitingCommand = false
+        val after: () -> Unit = { if (active) startWakeListening() }
+        if (near != null && Math.abs(near - level) <= 1) {
+            speakSfx("bat_$near.", "Заряд $level процентов, сэр", after)
+        } else {
+            speak("Заряд батареи $level процентов, сэр", after)
+        }
     }
 
     private fun reply(question: String, answer: String) {
@@ -311,7 +331,15 @@ speaking = true
         heard = "$question → $answer"
         status = "ГОВОРЮ..."
         awaitingCommand = false
-        speak(answer) { if (active) startWakeListening() }
+        val q = question.lowercase()
+        val isCmd = listOf("фонар", "будильник", "таймер", "открой", "запусти", "позвони", "звони", "набери", "перезвони").any { q.contains(it) }
+        val a = answer.lowercase()
+        val failed = a.startsWith("не ") || a.contains("не удалось") || a.contains("не найд") || a.contains("не нашё") || a.contains("не нашел")
+        if (isCmd && !failed && answer.length < 80) {
+            speakSfx("ack", answer) { if (active) startWakeListening() }
+        } else {
+            speak(answer) { if (active) startWakeListening() }
+        }
     }
 
     private fun onRecognitionFail(code: Int) {
