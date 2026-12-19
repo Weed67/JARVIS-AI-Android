@@ -309,7 +309,7 @@ speaking = true
         }
 
         if (t.contains("диагностик") || t.contains("проверь систем") || t.contains("проверка систем")) {
-            heard = "$text → диагностика"
+            heard = diagText()
             status = "ГОВОРЮ..."
             awaitingCommand = false
             speakSfx("diag", "Начинаю диагностику системы") {
