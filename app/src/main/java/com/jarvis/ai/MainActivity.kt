@@ -120,6 +120,13 @@ speaking = true
         if (r != TextToSpeech.SUCCESS) finishSpeech()
     }
 
+    private fun speakSfx(prefix: String, fallback: String, then: (() -> Unit)? = null) {
+        speaking = true
+        pendingSpeechDone = then
+        val ok = Sfx.play(this, prefix) { main.post { finishSpeech() } }
+        if (!ok) speak(fallback, then)
+    }
+
     private fun prepareModel() {
         if (modelLoading) return
         modelLoading = true
@@ -224,7 +231,7 @@ speaking = true
         if (!active) return
         status = "КОМАНДА ПРОБУЖДЕНИЯ ОБНАРУЖЕНА"
         awaitingCommand = true
-        speak("Слушаю вас, сэр") {
+        speakSfx("wake", "Слушаю вас, сэр") {
             if (active) listen()
         }
     }
@@ -251,6 +258,7 @@ speaking = true
         main.removeCallbacksAndMessages(null)
         recognizer?.cancel()
         tts?.stop()
+        Sfx.stop()
         status = msg
     }
 
@@ -273,7 +281,7 @@ speaking = true
             if (t.contains("джарвис") || t.contains("jarvis")) {
                 awaitingCommand = true
                 status = "ЖДУ КОМАНДУ..."
-                speak("Слушаю вас, сэр") {
+                speakSfx("wake", "Слушаю вас, сэр") {
                     if (active) listen()
                 }
             } else {
@@ -284,7 +292,7 @@ speaking = true
 
         if (t.contains("хватит") || t.contains("стоп") || t.contains("отбой")) {
             stopConversation("РЕЖИМ ВЫКЛЮЧЕН")
-            speak("До связи, сэр")
+            speakSfx("off", "До связи, сэр")
             return
         }
 
@@ -402,6 +410,7 @@ speaking = true
         recognizer?.destroy()
         recognizer = null
         tts?.stop()
+        Sfx.stop()
         tts?.shutdown()
         tts = null
         modelExecutor.shutdownNow()
