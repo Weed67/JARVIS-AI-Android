@@ -97,7 +97,8 @@ private var speaking by mutableStateOf(false)
 
         if (!helloPlayed) {
             helloPlayed = true
-            Sfx.play(this, "hello_2") {}
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            Sfx.play(this, if (hour in 5..10) "hello_1" else "hello_2") {}
         }
         setContent {
             HudScreen2(
