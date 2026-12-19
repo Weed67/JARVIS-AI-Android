@@ -318,6 +318,14 @@ speaking = true
             return
         }
 
+        if (t.contains("пошути") || t.contains("анекдот") || t.contains("шутк")) {
+            heard = "$text → шутка"
+            status = "ГОВОРЮ..."
+            awaitingCommand = false
+            speakSfx("fun", "Очень тонкое замечание, сэр") { if (active) startWakeListening() }
+            return
+        }
+
         if (t.contains("заряд") || t.contains("батаре")) {
             batteryReply(text)
             return
