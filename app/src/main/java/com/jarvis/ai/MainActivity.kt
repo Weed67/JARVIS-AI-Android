@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private var active by mutableStateOf(false)
     private var status by mutableStateOf("СИСТЕМА ОЖИДАЕТ КОМАНДУ")
     private var heard by mutableStateOf("Команда отсутствует")
+private var helloPlayed = false
 private var speaking by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -94,6 +95,10 @@ private var speaking by mutableStateOf(false)
             }
         }
 
+        if (!helloPlayed) {
+            helloPlayed = true
+            Sfx.play(this, "hello_2") {}
+        }
         setContent {
             HudScreen2(
                 status = status, speaking = speaking,
