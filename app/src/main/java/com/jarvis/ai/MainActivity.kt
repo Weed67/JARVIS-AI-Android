@@ -327,6 +327,18 @@ speaking = true
         runCommand(this, text) { answer -> reply(text, answer) }
     }
 
+    private fun diagText(): String {
+        val bm = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
+        val bat = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+        val am = getSystemService(ACTIVITY_SERVICE) as android.app.ActivityManager
+        val mi = android.app.ActivityManager.MemoryInfo()
+        am.getMemoryInfo(mi)
+        val ramFree = (mi.availMem * 100 / mi.totalMem).toInt()
+        val st = android.os.StatFs(android.os.Environment.getDataDirectory().path)
+        val gb = st.availableBytes / 1073741824L
+        return "БАТАРЕЯ $bat% • ПАМЯТЬ СВОБОДНО $ramFree% • НАКОПИТЕЛЬ СВОБОДНО $gb ГБ"
+    }
+
     private fun batteryReply(question: String) {
         val bm = getSystemService(BATTERY_SERVICE) as android.os.BatteryManager
         val level = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
