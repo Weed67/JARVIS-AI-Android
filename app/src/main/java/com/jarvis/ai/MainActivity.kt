@@ -81,7 +81,7 @@ private var speaking by mutableStateOf(false)
                 tts?.language = Locale("ru", "RU")
                 tts?.setSpeechRate(0.88f)
                 tts?.setPitch(0.88f)
-                status = "Голоса TTS: " + (tts?.voices?.filter { it.locale.language == "ru" }?.joinToString { it.name } ?: "русские голоса не найдены")
+                status = "СИСТЕМА ГОТОВА"
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {}
                     override fun onDone(utteranceId: String?) {
