@@ -12,6 +12,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -539,6 +547,7 @@ fun HudScreen2(
     heard: String,
     active: Boolean,
     speaking: Boolean,
+    thinking: Boolean = false,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onDenied: () -> Unit
@@ -611,6 +620,7 @@ fun HudScreen2(
             Spacer(Modifier.height(8.dp))
             H2Gauges(active, battery, now, smolenskTemperature)
             Spacer(Modifier.height(10.dp))
+            H2StateChip(active, speaking, thinking || status.startsWith("ДУМАЮ"))
             Text(status, color = H2Cyan, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 2.sp)
             Spacer(Modifier.height(10.dp))
             H2Panel(heard)
@@ -633,5 +643,40 @@ fun HudScreen2(
         ) {
             H2MonitorPanel(systemStats) { showMonitor = false }
         }
+    }
+}
+
+@Composable
+fun H2StateChip(active: Boolean, speaking: Boolean, thinking: Boolean) {
+    val label = when {
+        thinking -> "THINKING"
+        speaking -> "SPEAKING"
+        active -> "LISTENING"
+        else -> "IDLE"
+    }
+    val c = when {
+        thinking -> Color(0xFFFFB020)
+        speaking -> Color(0xFF3DFFB0)
+        active -> Color(0xFF29D3FF)
+        else -> Color(0xFF5A7A8A)
+    }
+    val pulse = rememberInfiniteTransition(label = "chip").animateFloat(
+        initialValue = 0.3f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(700, easing = LinearEasing), RepeatMode.Reverse),
+        label = "pulse"
+    ).value
+    val a = if (label == "IDLE") 0.5f else pulse
+    androidx.compose.foundation.layout.Row(
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.size(8.dp).background(
+                c.copy(alpha = a),
+                androidx.compose.foundation.shape.CircleShape
+            )
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(label, color = c, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
     }
 }
