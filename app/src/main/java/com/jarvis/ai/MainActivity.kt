@@ -308,6 +308,16 @@ speaking = true
             return
         }
 
+        if (t.contains("диагностик") || t.contains("проверь систем") || t.contains("проверка систем")) {
+            heard = "$text → диагностика"
+            status = "ГОВОРЮ..."
+            awaitingCommand = false
+            speakSfx("diag", "Начинаю диагностику системы") {
+                speakSfx("ack_4", "Проверка завершена") { if (active) startWakeListening() }
+            }
+            return
+        }
+
         if (t.contains("заряд") || t.contains("батаре")) {
             batteryReply(text)
             return
